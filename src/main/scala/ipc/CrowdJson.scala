@@ -43,9 +43,12 @@ final class CrowdJson(inquirers: Inquirers, mongo: Mongo, lightUserApi: LightUse
         if streamers.isEmpty then base else base ++ Json.obj("streams" -> Json.toJson(streamers))
       }
 
+  // chessmen: anonymous playground: never send spectator names to a game, only their number
+  private val anonymousPlayers = true
+
   private def roundSpectatorsOf(crowd: RoundCrowd.Output): Future[JsObject] =
     if crowd.users.isEmpty then Future.successful(JsObject.empty)
-    else if crowd.size > 10 then Future.successful(Json.obj("nb" -> crowd.size))
+    else if crowd.size > 10 || anonymousPlayers then Future.successful(Json.obj("nb" -> crowd.size))
     else
       Future.traverse(crowd.users.filterNot(inquirers.contains))(lightUserApi.get).map { names =>
         val base = Json.obj("users" -> names.filterNot(isBotName))

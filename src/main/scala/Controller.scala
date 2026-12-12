@@ -120,9 +120,12 @@ final class Controller(
       (
         mongo.gameUserIds(id),
         mongo.troll.is(req.user),
-        roundFrom(id.into(Game.AnyId), req)
+        roundFrom(id.into(Game.AnyId), req),
+        mongo.isGameOngoing(id)
       ).flatMapN:
-        case (Some(playerUserIds), isTroll, from) =>
+        // chessmen: no spectators on a running game (players connect via roundPlay)
+        case (Some(_), _, _, true) => Future.successful(notFound)
+        case (Some(playerUserIds), isTroll, from, _) =>
           req.user
             .fold(Future.successful(false))(mongo.isBlockedByAny(id, playerUserIds))
             .map:
