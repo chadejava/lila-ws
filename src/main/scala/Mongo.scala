@@ -65,6 +65,8 @@ final class Mongo(config: Config)(using Executor)(using cacheApi: util.CacheApi)
   def settingColl = collNamed("setting")
   def cacheColl = collNamed("cache")
   def studyColl = studyDb.map(_.collection("study"))(using parasitic)
+  // chessmen M-291: short grants that lila writes for a coach's students (lila ChessmenStudySocketGrant)
+  def studyGrantColl = studyDb.map(_.collection("chessmen_study_grant"))(using parasitic)
   def evalCacheColl = yoloDb.map(_.collection("eval_cache2"))(using parasitic)
 
   def isDuplicateKey(wr: WriteResult) = wr.code.contains(11000)
@@ -161,20 +163,34 @@ final class Mongo(config: Config)(using Executor)(using cacheApi: util.CacheApi)
       exists(_, BSONDocument("_id" -> id, "s" -> BSONDocument("$lt" -> chess.Status.Aborted.id)))
 
   def studyExistsFor(id: Study.Id, user: Option[User.Id]): Future[Boolean] =
-    studyColl.flatMap:
-      exists(
-        _,
-        BSONDocument(
-          "_id" -> id,
-          user.fold(visibilityNotPrivate): u =>
-            BSONDocument(
-              "$or" -> BSONArray(
-                visibilityNotPrivate,
-                BSONDocument(s"members.${u.value}" -> BSONDocument("$exists" -> true))
+    studyColl
+      .flatMap:
+        exists(
+          _,
+          BSONDocument(
+            "_id" -> id,
+            user.fold(visibilityNotPrivate): u =>
+              BSONDocument(
+                "$or" -> BSONArray(
+                  visibilityNotPrivate,
+                  BSONDocument(s"members.${u.value}" -> BSONDocument("$exists" -> true))
+                )
               )
-            )
+          )
         )
-      )
+      .flatMap:
+        // chessmen M-291: or a grant from lila that has not run out (a coach's student or assistant coach)
+        case false =>
+          user.fold(Future.successful(false)): u =>
+            studyGrantColl.flatMap:
+              exists(
+                _,
+                BSONDocument(
+                  "_id" -> s"${id.value}:${u.value}",
+                  "until" -> BSONDocument("$gt" -> BSONDateTime(System.currentTimeMillis))
+                )
+              )
+        case true => Future.successful(true)
 
   def studyMembers(id: Study.Id): Future[Set[User.Id]] =
     studyColl.flatMap:
