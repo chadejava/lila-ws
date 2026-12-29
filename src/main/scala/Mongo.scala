@@ -156,7 +156,9 @@ final class Mongo(config: Config)(using Executor)(using cacheApi: util.CacheApi)
               yield Game.Round(id, players, ext)
             }(using parasitic)
 
-  private val visibilityNotPrivate = BSONDocument("visibility" -> BSONDocument("$ne" -> "private"))
+  // chessmen M-295: only a public study is open to everyone; "unlisted" is a coach's study "for my students",
+  // whose students come in through the grant from lila (below), never through the link alone
+  private val visibilityNotPrivate = BSONDocument("visibility" -> "public")
 
   def isGameOngoing(id: Game.Id): Future[Boolean] =
     gameColl.flatMap:
