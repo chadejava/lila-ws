@@ -135,7 +135,7 @@ object ClientOut:
                   "descStudy" | "descChapter" | "deleteChapter" | "clearAnnotations" | "sortChapters" |
                   "editStudy" | "setTag" | "setComment" | "deleteComment" | "setGamebook" | "toggleGlyph" |
                   "explorerGame" | "requestAnalysis" | "invite" | "relaySync" | "setTopics" |
-                  "clearVariations" =>
+                  "clearVariations" | "chessmenChatDelete" => // chessmen M-294: a coach deletes one chat line
                 Some(StudyForward(o))
               // round
               case "move" =>
