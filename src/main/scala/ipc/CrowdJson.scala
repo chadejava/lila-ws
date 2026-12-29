@@ -32,7 +32,8 @@ final class CrowdJson(inquirers: Inquirers, mongo: Mongo, lightUserApi: LightUse
       )
 
   private def roomSpectatorsOf(crowd: RoomCrowd.Output, allUsers: Iterable[User.Id]): Future[JsObject] =
-    if crowd.users.isEmpty then Future.successful(Json.obj("nb" -> crowd.members))
+    // chessmen M-294: anonymous playground: a room (a study) gets only the number of people, never their names
+    if crowd.users.isEmpty || anonymousPlayers then Future.successful(Json.obj("nb" -> crowd.members))
     else
       Future.traverse(crowd.users.filterNot(inquirers.contains))(lightUserApi.get).map { names =>
         val base = Json.obj(
